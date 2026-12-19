@@ -1,4 +1,4 @@
-name: Build AI Karaoke Studio X Android APK
+name: Build AI Karaoke Studio X Release APK
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-apk:
+  build-release-apk:
     runs-on: ubuntu-latest
 
     steps:
@@ -42,8 +42,38 @@ jobs:
             npx cap add android
           fi
 
-      - name: Generate Android App Icons & Splash
-        run: npx @capacitor/assets generate --android
+      - name: Fix & Apply Custom App Icon (All Densities)
+        run: |
+          pip install -q pillow
+          python3 - << 'EOF'
+          import os, shutil
+          from PIL import Image
+
+          src_icon = "icon-512.png" if os.path.exists("icon-512.png") else "assets/icon-only.png"
+          img = Image.open(src_icon).convert("RGBA")
+
+          res_dir = "android/app/src/main/res"
+          # Remove adaptive vector XMLs so Android uses our custom PNG icon directly
+          anydpi = os.path.join(res_dir, "mipmap-anydpi-v26")
+          if os.path.exists(anydpi):
+              shutil.rmtree(anydpi)
+
+          sizes = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192
+          }
+          for folder, sz in sizes.items():
+              out_dir = os.path.join(res_dir, folder)
+              os.makedirs(out_dir, exist_ok=True)
+              resized = img.resize((sz, sz), Image.LANCZOS)
+              resized.save(os.path.join(out_dir, "ic_launcher.png"))
+              resized.save(os.path.join(out_dir, "ic_launcher_round.png"))
+              resized.save(os.path.join(out_dir, "ic_launcher_foreground.png"))
+          print("Custom App Icons applied successfully!")
+          EOF
 
       - name: Configure Android Permissions (Mic, Audio & Storage)
         run: |
@@ -117,15 +147,42 @@ jobs:
       - name: Sync Capacitor Android
         run: npx cap sync android
 
-      - name: Build Debug APK
+      - name: Generate Release Keystore & Configure Signing
+        run: |
+          keytool -genkey -v -keystore android/app/release.keystore -alias karaoke -keyalg RSA -keysize 2048 -validity 10000 -storepass karaoke123 -keypass karaoke123 -dname "CN=AI Karaoke Studio X, OU=Studio, O=Karaoke, L=Jaffna, S=NP, C=LK"
+          python3 - << 'EOF'
+          gradle_path = "android/app/build.gradle"
+          with open(gradle_path, "r", encoding="utf-8") as f:
+              txt = f.read()
+
+          signing_block = """
+              signingConfigs {
+                  release {
+                      storeFile file('release.keystore')
+                      storePassword 'karaoke123'
+                      keyAlias 'karaoke'
+                      keyPassword 'karaoke123'
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.release"""
+
+          txt = txt.replace("buildTypes {\n        release {", signing_block, 1)
+          with open(gradle_path, "w", encoding="utf-8") as f:
+              f.write(txt)
+          EOF
+
+      - name: Build Signed Release APK
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/AI-Karaoke-Studio-X-Release.apk
 
-      - name: Upload APK Artifact
+      - name: Upload Single Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: AI-Karaoke-Studio-X-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: AI-Karaoke-Studio-X-Release-APK
+          path: android/app/build/outputs/apk/release/AI-Karaoke-Studio-X-Release.apk
           retention-days: 30
