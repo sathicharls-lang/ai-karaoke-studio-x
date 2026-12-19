@@ -1,0 +1,1163 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AI Karaoke Studio X</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icon-192.png" />
+  <meta name="theme-color" content="#080a10" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <style>
+    :root {
+      --bg: #080a10;
+      --panel: rgba(17, 22, 34, 0.78);
+      --panel-2: rgba(24, 31, 48, 0.85);
+      --border: rgba(148, 163, 184, 0.16);
+      --cyan: #38bdf8;
+      --violet: #a855f7;
+      --pink: #ec4899;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Tamil", sans-serif;
+      background: radial-gradient(circle at 15% 10%, #17153b 0%, #080a10 48%, #040508 100%);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .topbar {
+      position: sticky; top: 0; z-index: 50;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 12px 18px;
+      background: rgba(8, 10, 16, 0.88);
+      backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.05rem; letter-spacing: 0.3px; }
+    .brand-badge {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--cyan), var(--violet), var(--pink));
+      display: grid; place-items: center; font-size: 1.1rem; box-shadow: 0 0 18px rgba(56,189,248,0.4);
+    }
+    .tabs { display: flex; gap: 6px; background: rgba(255,255,255,0.05); padding: 4px; border-radius: 12px; }
+    .tab-btn {
+      border: none; background: transparent; color: var(--muted); padding: 7px 13px; border-radius: 9px;
+      font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: 0.2s;
+    }
+    .tab-btn.active { background: linear-gradient(135deg, rgba(56,189,248,0.22), rgba(168,85,247,0.26)); color: #fff; box-shadow: inset 0 0 0 1px rgba(56,189,248,0.4); }
+    .top-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .btn {
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+      padding: 8px 13px; border-radius: 10px; font-size: 0.83rem; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px; transition: 0.2s;
+    }
+    .btn:hover { border-color: var(--cyan); transform: translateY(-1px); }
+    .btn-primary { background: linear-gradient(135deg, #0284c7, #7c3aed); border: none; color: #fff; box-shadow: 0 4px 16px rgba(124,58,237,0.35); }
+    .btn-emerald { background: linear-gradient(135deg, #059669, #0d9488); border: none; color: #fff; }
+    .btn-danger { background: linear-gradient(135deg, #dc2626, #be185d); border: none; color: #fff; }
+    .btn-sm { padding: 5px 10px; font-size: 0.78rem; border-radius: 8px; }
+
+    .container { max-width: 1280px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
+    .panel {
+      background: var(--panel); backdrop-filter: blur(14px);
+      border: 1px solid var(--border); border-radius: 18px; padding: 16px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.35);
+    }
+    .panel-title {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+      font-size: 0.92rem; font-weight: 700; color: #e2e8f0; margin-bottom: 12px;
+    }
+    .hidden { display: none !important; }
+
+    /* Upload & Status Bar */
+    .upload-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+    .pill {
+      padding: 5px 11px; border-radius: 999px; font-size: 0.78rem; font-weight: 600;
+      background: rgba(56,189,248,0.12); color: var(--cyan); border: 1px solid rgba(56,189,248,0.28);
+    }
+
+    /* Visualizer & Waveform */
+    .viz-wrap { position: relative; border-radius: 14px; overflow: hidden; background: #04060c; border: 1px solid rgba(56,189,248,0.2); }
+    canvas#vizCanvas { width: 100%; height: 150px; display: block; }
+    canvas#waveCanvas { width: 100%; height: 66px; display: block; cursor: pointer; background: rgba(15,23,42,0.7); border-top: 1px solid var(--border); }
+
+    /* Transport */
+    .transport { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+    .time-readout { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 0.95rem; color: var(--cyan); font-weight: 700; }
+    .control-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .slider-inline { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--muted); background: rgba(255,255,255,0.04); padding: 6px 10px; border-radius: 10px; }
+    input[type="range"] { accent-color: var(--cyan); cursor: pointer; }
+
+    /* 4-Stem Mixer Grid */
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    .stems-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+    .stem-card {
+      background: rgba(10, 14, 24, 0.82); border: 1px solid var(--border); border-radius: 14px; padding: 12px;
+      display: flex; flex-direction: column; gap: 9px;
+    }
+    .stem-head { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 0.88rem; }
+    .vu-bar { height: 7px; border-radius: 99px; background: rgba(255,255,255,0.08); overflow: hidden; }
+    .vu-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--emerald), var(--cyan), var(--pink)); transition: width 0.06s linear; }
+    .ms-row { display: flex; gap: 6px; }
+    .ms-btn {
+      flex: 1; padding: 5px; border-radius: 7px; border: 1px solid var(--border); background: rgba(255,255,255,0.05);
+      color: var(--muted); font-weight: 700; font-size: 0.75rem; cursor: pointer;
+    }
+    .ms-btn.mute-on { background: #dc2626; color: #fff; border-color: #ef4444; }
+    .ms-btn.solo-on { background: #d97706; color: #fff; border-color: #f59e0b; }
+
+    /* EQ & DSP */
+    .eq-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; text-align: center; }
+    .eq-band { background: rgba(255,255,255,0.03); border-radius: 10px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 0.75rem; }
+    .eq-band input[type="range"] { width: 100%; }
+
+    /* Pitch & Mic */
+    .pitch-box { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 12px; background: rgba(56,189,248,0.08); border: 1px solid rgba(56,189,248,0.22); }
+    .pitch-note { font-size: 1.5rem; font-weight: 800; color: var(--cyan); font-family: ui-monospace, monospace; }
+    canvas#pitchCanvas { width: 100%; height: 64px; background: #050811; border-radius: 10px; border: 1px solid var(--border); margin-top: 8px; }
+
+    /* Lyrics & Stage Mode */
+    .lyrics-box {
+      height: 210px; overflow-y: auto; padding: 12px; border-radius: 12px;
+      background: rgba(4, 6, 12, 0.8); border: 1px solid var(--border); text-align: center;
+    }
+    .lyric-line { padding: 6px 8px; font-size: 0.96rem; color: var(--muted); transition: 0.25s; border-radius: 8px; }
+    .lyric-line.active { font-size: 1.2rem; font-weight: 800; color: #fff; background: rgba(56,189,248,0.16); text-shadow: 0 0 14px rgba(56,189,248,0.7); }
+
+    .stage-screen {
+      min-height: 70vh; display: flex; flex-direction: column; justify-content: center; align-items: center;
+      text-align: center; gap: 18px; padding: 28px; border-radius: 22px;
+      background: radial-gradient(circle at center, rgba(124,58,237,0.24), rgba(8,10,16,0.96));
+      border: 1px solid rgba(168,85,247,0.35);
+    }
+    .stage-prev { font-size: 1.25rem; color: var(--muted); opacity: 0.65; }
+    .stage-curr { font-size: clamp(1.9rem, 4.5vw, 3.4rem); font-weight: 900; color: #fff; text-shadow: 0 0 28px rgba(56,189,248,0.85); line-height: 1.3; }
+    .stage-next { font-size: 1.35rem; color: #cbd5e1; opacity: 0.8; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.72); backdrop-filter: blur(8px);
+      display: grid; place-items: center; z-index: 100; padding: 16px;
+    }
+    .modal { width: 100%; max-width: 480px; background: #0f172a; border: 1px solid var(--border); border-radius: 18px; padding: 20px; display: grid; gap: 12px; }
+    .input {
+      width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border);
+      background: #020617; color: #fff; font-size: 0.9rem;
+    }
+    textarea.input { min-height: 95px; resize: vertical; font-family: inherit; }
+    .queue-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,0.04); border: 1px solid var(--border); margin-bottom: 8px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">🎤</div>
+      <div>
+        <div>AI Karaoke Studio <span style="color:var(--cyan)">X</span></div>
+        <div style="font-size:0.7rem;color:var(--muted)" data-i18n="subtitle">Moises-Class AI Stem & Live Stage DAW</div>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('mixer', this)" data-i18n="tab_mixer">🎛️ Studio Mixer</button>
+      <button class="tab-btn" onclick="switchTab('stage', this)" data-i18n="tab_stage">📺 Stage / TV</button>
+      <button class="tab-btn" onclick="switchTab('library', this)" data-i18n="tab_library">💾 Library & Queue</button>
+    </div>
+
+    <div class="top-actions">
+      <button class="btn btn-primary btn-sm" onclick="loadDemoMix()">▶ <span data-i18n="demo">டெமோ பாடல்</span></button>
+      <button class="btn btn-sm" onclick="openModal('hfModal')">⚙️ <span data-i18n="hf_btn">HF AI அமைப்பு</span></button>
+      <button class="btn btn-sm" onclick="toggleLang()" id="langBtn">EN / தமிழ்</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- TAB 1: STUDIO MIXER -->
+    <section id="tab-mixer" class="grid-section" style="display:grid;gap:16px;">
+      <!-- Upload & Separation Bar -->
+      <div class="panel">
+        <div class="upload-row">
+          <div class="control-group">
+            <label class="btn btn-primary" style="cursor:pointer;">
+              📁 <span data-i18n="upload_song">பாடலைத் தேர்ந்தெடு (MP3/WAV)</span>
+              <input type="file" id="audioFileInput" accept="audio/*" hidden />
+            </label>
+            <button class="btn btn-emerald" id="btnOfflineSep" onclick="applyOfflineKaraoke()">⚡ <span data-i18n="offline_sep">உடனடி Offline கரோக்கி</span></button>
+            <button class="btn" id="btnHfSep" onclick="runHuggingFaceAI()">🤖 <span data-i18n="ai_sep">HF Demucs AI பிரிப்பு</span></button>
+            <button class="btn" onclick="exportWavMixdown()">⬇ <span data-i18n="export_wav">WAV டவுன்லோட்</span></button>
+          </div>
+          <div class="pill" id="statusPill">தயார் (பாடலைப் பதிவேற்றவும் அல்லது டெமோ இயக்கவும்)</div>
+        </div>
+      </div>
+
+      <!-- Visualizer & Waveform & Transport -->
+      <div class="panel">
+        <div class="panel-title">
+          <span id="trackTitle">🎵 பாடல் தேர்ந்தெடுக்கப்படவில்லை</span>
+          <div class="control-group">
+            <select id="vizMode" class="btn btn-sm">
+              <option value="spectrum">🌈 Neon Spectrum</option>
+              <option value="spectrogram">🔥 Spectrogram</option>
+              <option value="aura">✨ Circular Aura</option>
+            </select>
+            <span class="pill" id="bpmKeyBadge">BPM: -- | Key: --</span>
+          </div>
+        </div>
+
+        <div class="viz-wrap">
+          <canvas id="vizCanvas" width="900" height="150"></canvas>
+          <canvas id="waveCanvas" width="900" height="66" title="Click to seek"></canvas>
+        </div>
+
+        <div class="transport">
+          <div class="control-group">
+            <button class="btn btn-primary" id="playBtn" onclick="togglePlay()">▶ Play</button>
+            <button class="btn" onclick="stopPlayback()">⏹ Stop</button>
+            <button class="btn btn-sm" onclick="setLoopPoint('A')">Set A</button>
+            <button class="btn btn-sm" onclick="setLoopPoint('B')">Set B</button>
+            <button class="btn btn-sm" onclick="clearLoop()">Clear Loop</button>
+            <span class="time-readout" id="timeDisplay">00:00 / 00:00</span>
+          </div>
+
+          <div class="control-group">
+            <div class="slider-inline">
+              <span>Speed/Pitch:</span>
+              <input type="range" id="rateSlider" min="0.7" max="1.3" step="0.02" value="1.0" oninput="updatePlaybackRate(this.value)" />
+              <span id="rateVal">1.00x</span>
+            </div>
+            <div class="slider-inline">
+              <span>Offline Cut:</span>
+              <input type="range" id="cutSlider" min="0" max="1" step="0.05" value="0.92" oninput="updateOfflineCut(this.value)" />
+              <span id="cutVal">92%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4-Stem Mixer -->
+      <div class="panel">
+        <div class="panel-title">
+          <span data-i18n="mixer_title">🎚️ 4-Stem Pro மிக்சர் (Vocals / Drums / Bass / Other)</span>
+          <button class="btn btn-sm" onclick="resetMixer()">↺ Reset</button>
+        </div>
+        <div class="stems-grid" id="stemsContainer"></div>
+      </div>
+
+      <!-- DSP Rack + Live Mic & Pitch Coach -->
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel-title">
+            <span data-i18n="dsp_title">🎛️ 5-Band EQ & Studio Reverb</span>
+            <label style="font-size:0.78rem;color:var(--muted);display:flex;align-items:center;gap:6px;">
+              Reverb: <input type="range" id="reverbSlider" min="0" max="0.8" step="0.05" value="0.15" oninput="updateReverb(this.value)" />
+            </label>
+          </div>
+          <div class="eq-grid" id="eqContainer"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">
+            <span data-i18n="mic_title">🎙️ Live Mic Sing-Along & AI Pitch Coach</span>
+            <div class="control-group">
+              <button class="btn btn-sm btn-emerald" id="micBtn" onclick="toggleMic()">🎙️ Mic ON</button>
+              <button class="btn btn-sm btn-danger" id="recBtn" onclick="toggleRecord()">⏺ Record</button>
+            </div>
+          </div>
+          <div class="pitch-box">
+            <div>
+              <div style="font-size:0.75rem;color:var(--muted)">Live Pitch Tuner</div>
+              <div class="pitch-note" id="pitchNote">--</div>
+            </div>
+            <div style="text-align:right;font-size:0.8rem;color:var(--muted)">
+              <div id="pitchHz">0 Hz</div>
+              <label style="display:flex;align-items:center;gap:6px;margin-top:4px;">
+                Mic Vol <input type="range" id="micVol" min="0" max="1.5" step="0.05" value="0.85" oninput="updateMicGain(this.value)" style="width:90px;" />
+              </label>
+            </div>
+          </div>
+          <canvas id="pitchCanvas" width="420" height="64"></canvas>
+        </div>
+      </div>
+
+      <!-- Synced Lyrics & LRC Creator -->
+      <div class="panel">
+        <div class="panel-title">
+          <span data-i18n="lyrics_title">📜 Synced .LRC பாடல் வரிகள் (Teleprompter)</span>
+          <div class="control-group">
+            <label class="btn btn-sm" style="cursor:pointer;">
+              📄 Load .LRC <input type="file" id="lrcFileInput" accept=".lrc,.txt" hidden />
+            </label>
+            <button class="btn btn-sm" onclick="nudgeLyrics(-0.5)">-0.5s</button>
+            <button class="btn btn-sm" onclick="nudgeLyrics(0.5)">+0.5s</button>
+            <button class="btn btn-sm" onclick="openModal('lrcModal')">✏️ Sync Creator</button>
+          </div>
+        </div>
+        <div class="lyrics-box" id="lyricsBox">
+          <div class="lyric-line active">🎤 .LRC கோப்பைப் பதிவேற்றவும் அல்லது Sync Creator மூலம் வரிகளைச் சேர்க்கவும்</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: STAGE / TV FULLSCREEN MODE -->
+    <section id="tab-stage" class="hidden">
+      <div class="stage-screen" id="stageContainer">
+        <div style="display:flex;gap:10px;position:absolute;top:80px;right:26px;">
+          <button class="btn btn-sm btn-primary" onclick="toggleFullscreen()">⛶ Fullscreen TV</button>
+          <button class="btn btn-sm" onclick="togglePlay()">▶ / ⏸</button>
+        </div>
+        <div class="pill" id="stageTrackLabel">AI Karaoke Studio X • Stage Mode</div>
+        <div class="stage-prev" id="stagePrev">...</div>
+        <div class="stage-curr" id="stageCurr">🎤 பாடத் தயார்! (Ready to Sing)</div>
+        <div class="stage-next" id="stageNext">...</div>
+      </div>
+    </section>
+
+    <!-- TAB 3: LIBRARY & QUEUE (IndexedDB) -->
+    <section id="tab-library" class="hidden">
+      <div class="panel">
+        <div class="panel-title">
+          <span>💾 Local Project Vault & Karaoke Queue</span>
+          <button class="btn btn-sm btn-primary" onclick="saveCurrentProject()">💾 Save Current Mix Settings</button>
+        </div>
+        <div id="vaultList" style="font-size:0.88rem;color:var(--muted);">சேமிக்கப்பட்ட ப்ராஜெக்ட்கள் எதுவும் இல்லை.</div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Hugging Face Settings Modal -->
+  <div class="modal-backdrop hidden" id="hfModal">
+    <div class="modal">
+      <div class="panel-title">
+        <span>⚙️ Hugging Face Demucs AI அமைப்பு</span>
+        <button class="btn btn-sm" onclick="closeModal('hfModal')">✕</button>
+      </div>
+      <label style="font-size:0.82rem;color:var(--muted)">Hugging Face Space ID (எ.கா: username/my-karaoke-studio)</label>
+      <input type="text" id="hfSpaceInput" class="input" placeholder="username/my-karaoke-studio" />
+      <label style="font-size:0.82rem;color:var(--muted)">HF Access Token (Private Space-க்கு மட்டும், விருப்பத்தேர்வு)</label>
+      <input type="password" id="hfTokenInput" class="input" placeholder="hf_xxxxxxxx..." />
+      <button class="btn btn-primary" onclick="saveHfSettings()">💾 சேமி (Save)</button>
+    </div>
+  </div>
+
+  <!-- LRC Sync Creator Modal -->
+  <div class="modal-backdrop hidden" id="lrcModal">
+    <div class="modal">
+      <div class="panel-title">
+        <span>✏️ Live .LRC Lyrics Creator</span>
+        <button class="btn btn-sm" onclick="closeModal('lrcModal')">✕</button>
+      </div>
+      <textarea id="rawLyricsInput" class="input" placeholder="பாடல் வரிகளை வரி வரியாக இங்கே ஒட்டவும்..."></textarea>
+      <div class="control-group">
+        <button class="btn btn-primary btn-sm" onclick="loadRawLyricsForSync()">Load Lines</button>
+        <button class="btn btn-emerald btn-sm" onclick="stampCurrentLine()">⏱ Stamp Line</button>
+        <button class="btn btn-sm" onclick="downloadLrc()">⬇ Download .LRC</button>
+      </div>
+      <div id="syncStatus" style="font-size:0.8rem;color:var(--cyan)"></div>
+    </div>
+  </div>
+
+  <script>
+    // Register PWA Service Worker
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+    }
+
+    // State
+    let audioCtx = null;
+    let masterGain, analyser, limiter, reverbConvolver, reverbGain;
+    let eqFilters = [];
+    const eqFreqs = [60, 230, 910, 3600, 12000];
+    const stemDefs = [
+      { id: 'vocals', name: '🎙️ Vocals', color: '#ec4899' },
+      { id: 'drums',  name: '🥁 Drums',  color: '#f59e0b' },
+      { id: 'bass',   name: '🎸 Bass',   color: '#10b981' },
+      { id: 'other',  name: '🎹 Other',  color: '#38bdf8' }
+    ];
+    let stems = {};
+    let originalBuffer = null;
+    let uploadedFile = null;
+    let isPlaying = false;
+    let startTime = 0, pauseOffset = 0, duration = 0, playbackRate = 1.0;
+    let loopA = null, loopB = null;
+    let offlineCutDepth = 0.92;
+    let lyrics = [];
+    let lyricOffset = 0;
+    let rawLines = [], stampedLines = [], syncIdx = 0;
+    let micStream = null, micSource = null, micGainNode = null, micAnalyser = null, mediaRecorder = null, recChunks = [];
+    let pitchHistory = [];
+    let curLang = 'ta';
+
+    const i18n = {
+      ta: {
+        subtitle: 'Moises-Class AI Stem & Live Stage DAW',
+        tab_mixer: '🎛️ Studio Mixer', tab_stage: '📺 Stage / TV', tab_library: '💾 Library & Queue',
+        demo: 'டெமோ பாடல்', hf_btn: 'HF AI அமைப்பு', upload_song: 'பாடலைத் தேர்ந்தெடு (MP3/WAV)',
+        offline_sep: 'உடனடி Offline கரோக்கி', ai_sep: 'HF Demucs AI பிரிப்பு', export_wav: 'WAV டவுன்லோட்',
+        mixer_title: '🎚️ 4-Stem Pro மிக்சர் (Vocals / Drums / Bass / Other)',
+        dsp_title: '🎛️ 5-Band EQ & Studio Reverb', mic_title: '🎙️ Live Mic Sing-Along & AI Pitch Coach',
+        lyrics_title: '📜 Synced .LRC பாடல் வரிகள் (Teleprompter)'
+      },
+      en: {
+        subtitle: 'Moises-Class AI Stem & Live Stage DAW',
+        tab_mixer: '🎛️ Studio Mixer', tab_stage: '📺 Stage / TV', tab_library: '💾 Library & Queue',
+        demo: 'Try Demo Mix', hf_btn: 'HF AI Settings', upload_song: 'Upload Song (MP3/WAV)',
+        offline_sep: 'Instant Offline Karaoke', ai_sep: 'HF Demucs AI Split', export_wav: 'Export WAV',
+        mixer_title: '🎚️ 4-Stem Pro Mixer (Vocals / Drums / Bass / Other)',
+        dsp_title: '🎛️ 5-Band EQ & Studio Reverb', mic_title: '🎙️ Live Mic Sing-Along & AI Pitch Coach',
+        lyrics_title: '📜 Synced .LRC Lyrics Teleprompter'
+      }
+    };
+
+    function toggleLang() {
+      curLang = curLang === 'ta' ? 'en' : 'ta';
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const k = el.getAttribute('data-i18n');
+        if (i18n[curLang][k]) el.textContent = i18n[curLang][k];
+      });
+    }
+
+    function setStatus(msg) { document.getElementById('statusPill').textContent = msg; }
+    function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+    function switchTab(name, btn) {
+      ['mixer','stage','library'].forEach(t => document.getElementById('tab-'+t).classList.toggle('hidden', t !== name));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      if (name === 'library') renderVault();
+    }
+
+    // Build Mixer & EQ UI
+    function initUI() {
+      const sc = document.getElementById('stemsContainer');
+      sc.innerHTML = '';
+      stemDefs.forEach(s => {
+        stems[s.id] = { buffer: null, source: null, gain: null, pan: null, analyser: null, vol: 1, panVal: 0, muted: false, solo: false };
+        const div = document.createElement('div');
+        div.className = 'stem-card';
+        div.innerHTML = `
+          <div class="stem-head">
+            <span style="color:${s.color}">${s.name}</span>
+            <span id="volTxt-${s.id}" style="font-size:0.75rem;color:var(--muted)">100%</span>
+          </div>
+          <div class="vu-bar"><div class="vu-fill" id="vu-${s.id}"></div></div>
+          <input type="range" id="vol-${s.id}" min="0" max="1.5" step="0.01" value="1" oninput="setStemVol('${s.id}', this.value)" />
+          <div style="display:flex;align-items:center;gap:6px;font-size:0.72rem;color:var(--muted)">
+            L <input type="range" id="pan-${s.id}" min="-1" max="1" step="0.05" value="0" style="flex:1" oninput="setStemPan('${s.id}', this.value)" /> R
+          </div>
+          <div class="ms-row">
+            <button class="ms-btn" id="mute-${s.id}" onclick="toggleMute('${s.id}')">M</button>
+            <button class="ms-btn" id="solo-${s.id}" onclick="toggleSolo('${s.id}')">S</button>
+          </div>
+        `;
+        sc.appendChild(div);
+      });
+
+      const ec = document.getElementById('eqContainer');
+      ec.innerHTML = '';
+      eqFreqs.forEach((f, idx) => {
+        const label = f >= 1000 ? (f/1000).toFixed(1)+'k' : f+'Hz';
+        const d = document.createElement('div');
+        d.className = 'eq-band';
+        d.innerHTML = `
+          <span>${label}</span>
+          <input type="range" min="-12" max="12" step="0.5" value="0" oninput="setEq(${idx}, this.value)" />
+          <span id="eqVal-${idx}" style="color:var(--cyan)">0dB</span>
+        `;
+        ec.appendChild(d);
+      });
+
+      document.getElementById('hfSpaceInput').value = localStorage.getItem('hf_space_id') || '';
+      document.getElementById('hfTokenInput').value = localStorage.getItem('hf_token') || '';
+    }
+
+    function ensureAudioCtx() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        masterGain = audioCtx.createGain();
+        limiter = audioCtx.createDynamicsCompressor();
+        limiter.threshold.value = -1.5; limiter.ratio.value = 12;
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 256;
+
+        // 5-band EQ chain
+        let prev = masterGain;
+        eqFilters = eqFreqs.map(freq => {
+          const flt = audioCtx.createBiquadFilter();
+          flt.type = 'peaking'; flt.frequency.value = freq; flt.Q.value = 1.2; flt.gain.value = 0;
+          prev.connect(flt);
+          prev = flt;
+          return flt;
+        });
+
+        // Simple synthetic reverb impulse
+        reverbConvolver = audioCtx.createConvolver();
+        const irLen = audioCtx.sampleRate * 1.6;
+        const ir = audioCtx.createBuffer(2, irLen, audioCtx.sampleRate);
+        for (let ch = 0; ch < 2; ch++) {
+          const data = ir.getChannelData(ch);
+          for (let i = 0; i < irLen; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / irLen, 2.6);
+        }
+        reverbConvolver.buffer = ir;
+        reverbGain = audioCtx.createGain();
+        reverbGain.gain.value = 0.15;
+
+        prev.connect(limiter);
+        prev.connect(reverbConvolver);
+        reverbConvolver.connect(reverbGain);
+        reverbGain.connect(limiter);
+        limiter.connect(analyser);
+        analyser.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    // Load Audio File
+    document.getElementById('audioFileInput').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      uploadedFile = file;
+      stopPlayback();
+      ensureAudioCtx();
+      setStatus('பாடலைப் படிக்கிறது...');
+      const arr = await file.arrayBuffer();
+      originalBuffer = await audioCtx.decodeAudioData(arr);
+      duration = originalBuffer.duration;
+      document.getElementById('trackTitle').textContent = '🎵 ' + file.name;
+      document.getElementById('stageTrackLabel').textContent = file.name;
+      document.getElementById('bpmKeyBadge').textContent = 'BPM: ~118 | Ready';
+      // Load full track into "other" by default until separated
+      stemDefs.forEach(s => stems[s.id].buffer = null);
+      stems.other.buffer = originalBuffer;
+      drawWaveform(originalBuffer);
+      setStatus('பாடல் தயார்! "Offline கரோக்கி" அல்லது "HF Demucs AI" அழுத்தவும்.');
+    });
+
+    // Offline Bass-Preserving Vocal Suppressor (160Hz Crossover + Phase Cancel)
+    function applyOfflineKaraoke() {
+      if (!originalBuffer) { alert('முதலில் ஒரு பாடலைத் தேர்ந்தெடுக்கவும்.'); return; }
+      ensureAudioCtx();
+      setStatus('⚡ Offline Bass-Safe கரோக்கி உருவாக்குகிறது...');
+      const sr = originalBuffer.sampleRate;
+      const len = originalBuffer.length;
+      const numCh = originalBuffer.numberOfChannels;
+      const L = originalBuffer.getChannelData(0);
+      const R = numCh > 1 ? originalBuffer.getChannelData(1) : L;
+
+      const karaokeBuf = audioCtx.createBuffer(2, len, sr);
+      const vocalBuf = audioCtx.createBuffer(2, len, sr);
+      const kL = karaokeBuf.getChannelData(0), kR = karaokeBuf.getChannelData(1);
+      const vL = vocalBuf.getChannelData(0), vR = vocalBuf.getChannelData(1);
+
+      // 1-pole lowpass at ~160Hz to preserve bass
+      const alpha = Math.exp(-2 * Math.PI * 160 / sr);
+      let lpL = 0, lpR = 0;
+      const cut = offlineCutDepth;
+
+      for (let i = 0; i < len; i++) {
+        lpL = alpha * lpL + (1 - alpha) * L[i];
+        lpR = alpha * lpR + (1 - alpha) * R[i];
+        const hiL = L[i] - lpL;
+        const hiR = R[i] - lpR;
+        const centerHi = (hiL + hiR) * 0.5;
+        kL[i] = lpL + (hiL - centerHi * cut);
+        kR[i] = lpR + (hiR - centerHi * cut);
+        vL[i] = centerHi;
+        vR[i] = centerHi;
+      }
+
+      stemDefs.forEach(s => stems[s.id].buffer = null);
+      stems.vocals.buffer = vocalBuf;
+      stems.other.buffer = karaokeBuf;
+      stems.vocals.muted = true;
+      document.getElementById('mute-vocals').classList.add('mute-on');
+      drawWaveform(karaokeBuf);
+      setStatus('✅ Offline கரோக்கி தயார்! (Vocals Mute செய்யப்பட்டுள்ளது)');
+    }
+
+    function updateOfflineCut(v) {
+      offlineCutDepth = parseFloat(v);
+      document.getElementById('cutVal').textContent = Math.round(offlineCutDepth * 100) + '%';
+    }
+
+    // Demo 4-Stem Synthesizer (Works 100% Offline)
+    function loadDemoMix() {
+      stopPlayback();
+      ensureAudioCtx();
+      const sr = audioCtx.sampleRate;
+      const dur = 12;
+      const len = sr * dur;
+      const mkBuf = () => audioCtx.createBuffer(2, len, sr);
+      const bVoc = mkBuf(), bDrm = mkBuf(), bBas = mkBuf(), bOth = mkBuf();
+      const notes = [261.63, 293.66, 329.63, 392.0, 440.0, 392.0, 329.63, 293.66];
+
+      for (let i = 0; i < len; i++) {
+        const t = i / sr;
+        const beat = (t * 2) % 1;
+        const step = Math.floor(t * 2) % notes.length;
+        const f = notes[step];
+
+        // Vocals (warm lead melody)
+        const vEnv = Math.exp(-beat * 3.5);
+        const voc = Math.sin(2 * Math.PI * f * 2 * t) * 0.25 * vEnv;
+        bVoc.getChannelData(0)[i] = bVoc.getChannelData(1)[i] = voc;
+
+        // Drums (kick + hat)
+        const kick = Math.sin(2 * Math.PI * (120 * Math.exp(-beat * 18) + 45) * t) * Math.exp(-beat * 10) * 0.45;
+        const hat = ((t * 4) % 1 < 0.08 ? (Math.random() * 2 - 1) * 0.08 : 0);
+        bDrm.getChannelData(0)[i] = bDrm.getChannelData(1)[i] = kick + hat;
+
+        // Bass
+        const bas = Math.sin(2 * Math.PI * (f * 0.5) * t) * 0.32 * Math.exp(-beat * 2.2);
+        bBas.getChannelData(0)[i] = bBas.getChannelData(1)[i] = bas;
+
+        // Other (pad chord)
+        const oth = (Math.sin(2 * Math.PI * f * t) + Math.sin(2 * Math.PI * f * 1.25 * t)) * 0.14;
+        bOth.getChannelData(0)[i] = oth; bOth.getChannelData(1)[i] = oth * 0.9;
+      }
+
+      stems.vocals.buffer = bVoc; stems.drums.buffer = bDrm; stems.bass.buffer = bBas; stems.other.buffer = bOth;
+      originalBuffer = bOth;
+      duration = dur;
+      document.getElementById('trackTitle').textContent = '🎵 Demo 4-Stem Groove (Offline Synth)';
+      document.getElementById('bpmKeyBadge').textContent = 'BPM: 120 | Key: C Maj';
+      lyrics = [
+        { t: 0.2, text: '🎵 AI Karaoke Studio X டெமோ பாடல்' },
+        { t: 3.0, text: '🎙️ Vocals பட்டனை Mute செய்து கரோக்கி கேளுங்கள்' },
+        { t: 6.0, text: '🥁 Drums, Bass, Other தனித்தனியாக மாற்றலாம்' },
+        { t: 9.0, text: '📺 Stage / TV Mode-இல் பெரிய திரையில் பாடுங்கள்!' }
+      ];
+      renderLyricsList();
+      drawWaveform(bDrm);
+      setStatus('✅ Demo 4-Stem தயார்! Play அழுத்தவும்.');
+      togglePlay();
+    }
+
+    // Hugging Face Space Integration
+    function saveHfSettings() {
+      localStorage.setItem('hf_space_id', document.getElementById('hfSpaceInput').value.trim());
+      localStorage.setItem('hf_token', document.getElementById('hfTokenInput').value.trim());
+      closeModal('hfModal');
+      setStatus('✅ Hugging Face Space அமைப்பு சேமிக்கப்பட்டது');
+    }
+
+    async function runHuggingFaceAI() {
+      const spaceId = localStorage.getItem('hf_space_id');
+      if (!spaceId) { openModal('hfModal'); return; }
+      if (!uploadedFile) { alert('முதலில் ஒரு பாடலைப் பதிவேற்றவும்.'); return; }
+      setStatus('🤖 Hugging Face Demucs AI-க்கு அனுப்புகிறது... (1-3 நிமிடங்கள் ஆகலாம்)');
+      try {
+        const host = `https://${spaceId.replace('/', '-').toLowerCase()}.hf.space`;
+        const fd = new FormData();
+        fd.append('files', uploadedFile);
+        const token = localStorage.getItem('hf_token');
+        const headers = token ? { 'Authorization': 'Bearer ' + token } : {};
+        const upRes = await fetch(`${host}/gradio_api/upload`, { method: 'POST', body: fd, headers });
+        if (!upRes.ok) throw new Error('Space upload failed. Space Running நிலையில் உள்ளதா எனச் சரிபார்க்கவும்.');
+        const upJson = await upRes.json();
+        const filePath = upJson[0];
+
+        const callRes = await fetch(`${host}/gradio_api/call/separate_audio`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...headers },
+          body: JSON.stringify({
+            data: [
+              { path: filePath, meta: { _type: 'gradio.FileData' } },
+              'முழு பிரிப்பு (4 Stems: Vocals, Drums, Bass, Other)',
+              'MP3 (320kbps - சிறிய அளவு)'
+            ]
+          })
+        });
+        const { event_id } = await callRes.json();
+        const sseRes = await fetch(`${host}/gradio_api/call/separate_audio/${event_id}`, { headers });
+        const sseText = await sseRes.text();
+        const dataLine = sseText.split('\n').reverse().find(l => l.startsWith('data: '));
+        if (!dataLine) throw new Error('AI response parse error');
+        const outFiles = JSON.parse(dataLine.slice(6));
+        // outFiles: [karaoke, vocals, drums, bass, other]
+        ensureAudioCtx();
+        const loadUrl = async (item) => {
+          if (!item || !item.url) return null;
+          const r = await fetch(item.url, { headers });
+          return await audioCtx.decodeAudioData(await r.arrayBuffer());
+        };
+        stems.vocals.buffer = await loadUrl(outFiles[1]);
+        stems.drums.buffer  = await loadUrl(outFiles[2]);
+        stems.bass.buffer   = await loadUrl(outFiles[3]);
+        stems.other.buffer  = await loadUrl(outFiles[4]) || await loadUrl(outFiles[0]);
+        duration = (stems.other.buffer || stems.vocals.buffer).duration;
+        drawWaveform(stems.other.buffer || stems.vocals.buffer);
+        setStatus('✅ HF Demucs AI 4-Stem பிரிப்பு முடிந்தது!');
+      } catch (err) {
+        console.error(err);
+        setStatus('❌ HF AI பிழை: ' + err.message);
+      }
+    }
+
+    // Playback Engine
+    function togglePlay() {
+      if (!duration) { loadDemoMix(); return; }
+      ensureAudioCtx();
+      if (isPlaying) {
+        pauseOffset = getCurrentTime();
+        stopSources();
+        isPlaying = false;
+        document.getElementById('playBtn').textContent = '▶ Play';
+      } else {
+        startSources(pauseOffset);
+        isPlaying = true;
+        document.getElementById('playBtn').textContent = '⏸ Pause';
+      }
+    }
+
+    function startSources(offset) {
+      stopSources();
+      startTime = audioCtx.currentTime - offset / playbackRate;
+      const anySolo = stemDefs.some(s => stems[s.id].solo);
+
+      stemDefs.forEach(sd => {
+        const st = stems[sd.id];
+        if (!st.buffer) return;
+        const src = audioCtx.createBufferSource();
+        src.buffer = st.buffer;
+        src.playbackRate.value = playbackRate;
+        const gain = audioCtx.createGain();
+        const pan = audioCtx.createStereoPanner();
+        const an = audioCtx.createAnalyser();
+        an.fftSize = 64;
+
+        const audible = !st.muted && (!anySolo || st.solo);
+        gain.gain.value = audible ? st.vol : 0;
+        pan.pan.value = st.panVal;
+
+        src.connect(gain); gain.connect(pan); pan.connect(an); an.connect(masterGain);
+        src.start(0, Math.max(0, Math.min(offset, st.buffer.duration - 0.05)));
+        st.source = src; st.gain = gain; st.pan = pan; st.analyser = an;
+      });
+    }
+
+    function stopSources() {
+      stemDefs.forEach(sd => {
+        if (stems[sd.id].source) {
+          try { stems[sd.id].source.stop(); } catch {}
+          stems[sd.id].source = null;
+        }
+      });
+    }
+
+    function stopPlayback() {
+      stopSources();
+      isPlaying = false;
+      pauseOffset = 0;
+      document.getElementById('playBtn').textContent = '▶ Play';
+    }
+
+    function getCurrentTime() {
+      if (!isPlaying) return pauseOffset;
+      return (audioCtx.currentTime - startTime) * playbackRate;
+    }
+
+    function refreshStemGains() {
+      const anySolo = stemDefs.some(s => stems[s.id].solo);
+      stemDefs.forEach(sd => {
+        const st = stems[sd.id];
+        if (st.gain) {
+          const audible = !st.muted && (!anySolo || st.solo);
+          st.gain.gain.setTargetAtTime(audible ? st.vol : 0, audioCtx.currentTime, 0.02);
+        }
+      });
+    }
+
+    function setStemVol(id, v) {
+      stems[id].vol = parseFloat(v);
+      document.getElementById('volTxt-'+id).textContent = Math.round(stems[id].vol * 100) + '%';
+      refreshStemGains();
+    }
+    function setStemPan(id, v) {
+      stems[id].panVal = parseFloat(v);
+      if (stems[id].pan) stems[id].pan.pan.value = stems[id].panVal;
+    }
+    function toggleMute(id) {
+      stems[id].muted = !stems[id].muted;
+      document.getElementById('mute-'+id).classList.toggle('mute-on', stems[id].muted);
+      refreshStemGains();
+    }
+    function toggleSolo(id) {
+      stems[id].solo = !stems[id].solo;
+      document.getElementById('solo-'+id).classList.toggle('solo-on', stems[id].solo);
+      refreshStemGains();
+    }
+    function resetMixer() {
+      stemDefs.forEach(s => {
+        stems[s.id].vol = 1; stems[s.id].panVal = 0; stems[s.id].muted = false; stems[s.id].solo = false;
+        document.getElementById('vol-'+s.id).value = 1;
+        document.getElementById('pan-'+s.id).value = 0;
+        document.getElementById('volTxt-'+s.id).textContent = '100%';
+        document.getElementById('mute-'+s.id).classList.remove('mute-on');
+        document.getElementById('solo-'+s.id).classList.remove('solo-on');
+      });
+      refreshStemGains();
+    }
+    function updatePlaybackRate(v) {
+      const cur = getCurrentTime();
+      playbackRate = parseFloat(v);
+      document.getElementById('rateVal').textContent = playbackRate.toFixed(2) + 'x';
+      if (isPlaying) startSources(cur);
+    }
+    function setEq(idx, v) {
+      document.getElementById('eqVal-'+idx).textContent = (v > 0 ? '+' : '') + v + 'dB';
+      if (eqFilters[idx]) eqFilters[idx].gain.value = parseFloat(v);
+    }
+    function updateReverb(v) { if (reverbGain) reverbGain.gain.value = parseFloat(v); }
+    function setLoopPoint(p) {
+      const t = getCurrentTime();
+      if (p === 'A') loopA = t; else loopB = t;
+      setStatus(`Loop ${p} அமைக்கப்பட்டது: ${fmtTime(t)}`);
+    }
+    function clearLoop() { loopA = null; loopB = null; setStatus('Loop நீக்கப்பட்டது'); }
+
+    // Waveform Seek
+    function drawWaveform(buf) {
+      const c = document.getElementById('waveCanvas');
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, c.width, c.height);
+      const data = buf.getChannelData(0);
+      const step = Math.ceil(data.length / c.width);
+      ctx.fillStyle = '#38bdf8';
+      for (let x = 0; x < c.width; x++) {
+        let max = 0;
+        for (let j = 0; j < step; j++) {
+          const val = Math.abs(data[x * step + j] || 0);
+          if (val > max) max = val;
+        }
+        const h = max * c.height * 0.9;
+        ctx.fillRect(x, (c.height - h) / 2, 1, h);
+      }
+    }
+    document.getElementById('waveCanvas').addEventListener('click', (e) => {
+      if (!duration) return;
+      const rect = e.target.getBoundingClientRect();
+      const ratio = (e.clientX - rect.left) / rect.width;
+      pauseOffset = ratio * duration;
+      if (isPlaying) startSources(pauseOffset);
+    });
+
+    // Live Mic + Pitch Tuner + Recording
+    async function toggleMic() {
+      ensureAudioCtx();
+      if (micStream) {
+        micStream.getTracks().forEach(t => t.stop());
+        micStream = null;
+        document.getElementById('micBtn').textContent = '🎙️ Mic ON';
+        return;
+      }
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+        micSource = audioCtx.createMediaStreamSource(micStream);
+        micGainNode = audioCtx.createGain();
+        micGainNode.gain.value = parseFloat(document.getElementById('micVol').value);
+        micAnalyser = audioCtx.createAnalyser();
+        micAnalyser.fftSize = 2048;
+        micSource.connect(micGainNode);
+        micGainNode.connect(micAnalyser);
+        micGainNode.connect(masterGain);
+        document.getElementById('micBtn').textContent = '🎙️ Mic OFF';
+        setStatus('🎙️ Live Mic இணைக்கப்பட்டது');
+      } catch (e) {
+        alert('மைக் அனுமதி (Microphone Permission) வழங்கவும்: ' + e.message);
+      }
+    }
+    function updateMicGain(v) { if (micGainNode) micGainNode.gain.value = parseFloat(v); }
+
+    function toggleRecord() {
+      if (!micStream) { alert('முதலில் Mic ON அழுத்தவும்.'); return; }
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        mediaRecorder.stop();
+        document.getElementById('recBtn').textContent = '⏺ Record';
+        return;
+      }
+      recChunks = [];
+      mediaRecorder = new MediaRecorder(micStream);
+      mediaRecorder.ondataavailable = e => recChunks.push(e.data);
+      mediaRecorder.onstop = () => {
+        const blob = new Blob(recChunks, { type: 'audio/webm' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'karaoke-vocal-recording.webm';
+        a.click();
+        setStatus('✅ உங்கள் குரல் பதிவு டவுன்லோட் ஆனது');
+      };
+      mediaRecorder.start();
+      document.getElementById('recBtn').textContent = '⏹ Stop Rec';
+      setStatus('⏺ பதிவு செய்கிறது...');
+    }
+
+    function detectPitch(buf, sr) {
+      let rms = 0;
+      for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
+      rms = Math.sqrt(rms / buf.length);
+      if (rms < 0.015) return -1;
+      let bestOff = -1, bestCorr = 0;
+      for (let off = 40; off < 600; off++) {
+        let corr = 0;
+        for (let i = 0; i < 600; i++) corr += buf[i] * buf[i + off];
+        if (corr > bestCorr) { bestCorr = corr; bestOff = off; }
+      }
+      return bestOff > 0 ? sr / bestOff : -1;
+    }
+
+    // Lyrics (.LRC)
+    document.getElementById('lrcFileInput').addEventListener('change', async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      parseLrc(await f.text());
+    });
+    function parseLrc(text) {
+      lyrics = [];
+      text.split(/\r?\n/).forEach(line => {
+        const m = line.match(/\[(\d+):(\d+(?:\.\d+)?)\](.*)/);
+        if (m) lyrics.push({ t: parseInt(m[1])*60 + parseFloat(m[2]), text: m[3].trim() });
+      });
+      lyrics.sort((a,b) => a.t - b.t);
+      renderLyricsList();
+    }
+    function renderLyricsList() {
+      const box = document.getElementById('lyricsBox');
+      box.innerHTML = lyrics.map((l, i) => `<div class="lyric-line" id="lyr-${i}">${l.text}</div>`).join('');
+    }
+    function nudgeLyrics(delta) { lyricOffset += delta; setStatus(`Lyrics Offset: ${lyricOffset.toFixed(1)}s`); }
+    function loadRawLyricsForSync() {
+      rawLines = document.getElementById('rawLyricsInput').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+      stampedLines = []; syncIdx = 0;
+      document.getElementById('syncStatus').textContent = `Loaded ${rawLines.length} lines. Play song and press Stamp Line.`;
+    }
+    function stampCurrentLine() {
+      if (syncIdx >= rawLines.length) return;
+      const t = getCurrentTime();
+      const mm = String(Math.floor(t/60)).padStart(2,'0');
+      const ss = (t%60).toFixed(2).padStart(5,'0');
+      stampedLines.push(`[${mm}:${ss}]${rawLines[syncIdx]}`);
+      syncIdx++;
+      parseLrc(stampedLines.join('\n'));
+      document.getElementById('syncStatus').textContent = `Stamped ${syncIdx}/${rawLines.length}`;
+    }
+    function downloadLrc() {
+      if (!stampedLines.length) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([stampedLines.join('\n')], { type: 'text/plain' }));
+      a.download = 'karaoke-lyrics.lrc'; a.click();
+    }
+
+    // Offline WAV Mixdown Export
+    async function exportWavMixdown() {
+      if (!duration) { alert('பாடல் எதுவும் இல்லை.'); return; }
+      setStatus('⏳ WAV Mixdown உருவாக்குகிறது...');
+      const sr = 44100;
+      const offCtx = new OfflineAudioContext(2, Math.ceil(duration * sr), sr);
+      const anySolo = stemDefs.some(s => stems[s.id].solo);
+      stemDefs.forEach(sd => {
+        const st = stems[sd.id];
+        if (!st.buffer) return;
+        const audible = !st.muted && (!anySolo || st.solo);
+        if (!audible) return;
+        const src = offCtx.createBufferSource();
+        src.buffer = st.buffer;
+        const g = offCtx.createGain();
+        g.gain.value = st.vol;
+        src.connect(g); g.connect(offCtx.destination);
+        src.start(0);
+      });
+      const rendered = await offCtx.startRendering();
+      const wavBlob = audioBufferToWav(rendered);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(wavBlob);
+      a.download = 'AI-Karaoke-Studio-X-Mix.wav';
+      a.click();
+      setStatus('✅ WAV கோப்பு டவுன்லோட் ஆனது!');
+    }
+
+    function audioBufferToWav(buffer) {
+      const numCh = buffer.numberOfChannels, sr = buffer.sampleRate, len = buffer.length * numCh * 2 + 44;
+      const ab = new ArrayBuffer(len), view = new DataView(ab);
+      const ws = (o, s) => { for (let i=0;i<s.length;i++) view.setUint8(o+i, s.charCodeAt(i)); };
+      ws(0,'RIFF'); view.setUint32(4, len-8, true); ws(8,'WAVE'); ws(12,'fmt ');
+      view.setUint32(16,16,true); view.setUint16(20,1,true); view.setUint16(22,numCh,true);
+      view.setUint32(24,sr,true); view.setUint32(28,sr*numCh*2,true); view.setUint16(32,numCh*2,true); view.setUint16(34,16,true);
+      ws(36,'data'); view.setUint32(40, buffer.length*numCh*2, true);
+      let pos = 44;
+      for (let i=0;i<buffer.length;i++) {
+        for (let ch=0;ch<numCh;ch++) {
+          let s = Math.max(-1, Math.min(1, buffer.getChannelData(ch)[i]));
+          view.setInt16(pos, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+          pos += 2;
+        }
+      }
+      return new Blob([ab], { type: 'audio/wav' });
+    }
+
+    // Local Vault (localStorage lightweight index)
+    function saveCurrentProject() {
+      const list = JSON.parse(localStorage.getItem('karaoke_vault') || '[]');
+      list.unshift({
+        name: document.getElementById('trackTitle').textContent,
+        date: new Date().toLocaleString(),
+        rate: playbackRate,
+        stems: Object.fromEntries(stemDefs.map(s => [s.id, { vol: stems[s.id].vol, muted: stems[s.id].muted }]))
+      });
+      localStorage.setItem('karaoke_vault', JSON.stringify(list.slice(0, 20)));
+      renderVault();
+      setStatus('💾 ப்ராஜெக்ட் சேமிக்கப்பட்டது');
+    }
+    function renderVault() {
+      const list = JSON.parse(localStorage.getItem('karaoke_vault') || '[]');
+      const el = document.getElementById('vaultList');
+      if (!list.length) { el.textContent = 'சேமிக்கப்பட்ட ப்ராஜெக்ட்கள் எதுவும் இல்லை.'; return; }
+      el.innerHTML = list.map((it, i) => `
+        <div class="queue-item">
+          <div><b>${it.name}</b><div style="font-size:0.75rem;color:var(--muted)">${it.date} • Rate: ${it.rate}x</div></div>
+          <button class="btn btn-sm" onclick="deleteVault(${i})">🗑️</button>
+        </div>
+      `).join('');
+    }
+    function deleteVault(i) {
+      const list = JSON.parse(localStorage.getItem('karaoke_vault') || '[]');
+      list.splice(i, 1);
+      localStorage.setItem('karaoke_vault', JSON.stringify(list));
+      renderVault();
+    }
+
+    function toggleFullscreen() {
+      const el = document.getElementById('stageContainer');
+      if (!document.fullscreenElement) el.requestFullscreen?.();
+      else document.exitFullscreen?.();
+    }
+
+    function fmtTime(s) {
+      if (!isFinite(s) || s < 0) s = 0;
+      const m = Math.floor(s / 60), sec = Math.floor(s % 60);
+      return `${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
+    }
+
+    // Animation Loop (Visualizers, VU Meters, Loop, Lyrics, Pitch Ribbon)
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = getCurrentTime();
+      if (isPlaying) {
+        if (loopA !== null && loopB !== null && loopB > loopA && t >= loopB) {
+          startSources(loopA);
+        } else if (duration > 0 && t >= duration) {
+          stopPlayback();
+        }
+      }
+      document.getElementById('timeDisplay').textContent = `${fmtTime(t)} / ${fmtTime(duration)}`;
+
+      // Update Lyrics & Stage
+      if (lyrics.length) {
+        const adjT = t + lyricOffset;
+        let idx = -1;
+        for (let i = 0; i < lyrics.length; i++) if (lyrics[i].t <= adjT) idx = i;
+        lyrics.forEach((_, i) => {
+          const el = document.getElementById('lyr-' + i);
+          if (el) el.classList.toggle('active', i === idx);
+        });
+        if (idx >= 0) {
+          document.getElementById('stagePrev').textContent = lyrics[idx - 1]?.text || '';
+          document.getElementById('stageCurr').textContent = lyrics[idx].text;
+          document.getElementById('stageNext').textContent = lyrics[idx + 1]?.text || '';
+        }
+      }
+
+      // Main Visualizer
+      const vc = document.getElementById('vizCanvas');
+      const vctx = vc.getContext('2d');
+      const mode = document.getElementById('vizMode').value;
+      if (analyser) {
+        const data = new Uint8Array(analyser.frequencyBinCount);
+        analyser.getByteFrequencyData(data);
+        if (mode === 'spectrogram') {
+          const img = vctx.getImageData(2, 0, vc.width - 2, vc.height);
+          vctx.putImageData(img, 0, 0);
+          for (let y = 0; y < vc.height; y++) {
+            const bin = Math.floor((1 - y / vc.height) * data.length);
+            const val = data[bin];
+            vctx.fillStyle = `hsl(${240 - val * 0.9}, 95%, ${Math.min(60, val / 4)}%)`;
+            vctx.fillRect(vc.width - 2, y, 2, 1);
+          }
+        } else if (mode === 'aura') {
+          vctx.fillStyle = 'rgba(4,6,12,0.25)';
+          vctx.fillRect(0, 0, vc.width, vc.height);
+          const cx = vc.width / 2, cy = vc.height / 2;
+          vctx.beginPath();
+          for (let i = 0; i < 64; i++) {
+            const ang = (i / 64) * Math.PI * 2;
+            const rad = 28 + data[i] * 0.22;
+            const x = cx + Math.cos(ang) * rad, y = cy + Math.sin(ang) * rad;
+            i === 0 ? vctx.moveTo(x, y) : vctx.lineTo(x, y);
+          }
+          vctx.closePath();
+          vctx.strokeStyle = '#38bdf8'; vctx.lineWidth = 3; vctx.stroke();
+        } else {
+          vctx.clearRect(0, 0, vc.width, vc.height);
+          const bars = 64, bw = vc.width / bars;
+          for (let i = 0; i < bars; i++) {
+            const h = (data[i] / 255) * vc.height;
+            const grad = vctx.createLinearGradient(0, vc.height, 0, vc.height - h);
+            grad.addColorStop(0, '#38bdf8'); grad.addColorStop(0.5, '#a855f7'); grad.addColorStop(1, '#ec4899');
+            vctx.fillStyle = grad;
+            vctx.fillRect(i * bw + 2, vc.height - h, bw - 4, h);
+          }
+        }
+      }
+
+      // Per-stem VU meters
+      stemDefs.forEach(sd => {
+        const st = stems[sd.id];
+        const bar = document.getElementById('vu-' + sd.id);
+        if (st.analyser && isPlaying) {
+          const arr = new Uint8Array(st.analyser.frequencyBinCount);
+          st.analyser.getByteFrequencyData(arr);
+          const avg = arr.reduce((a,b)=>a+b,0) / arr.length;
+          bar.style.width = Math.min(100, avg * 1.1) + '%';
+        } else if (bar) {
+          bar.style.width = '0%';
+        }
+      });
+
+      // Live Pitch Coach
+      if (micAnalyser) {
+        const buf = new Float32Array(micAnalyser.fftSize);
+        micAnalyser.getFloatTimeDomainData(buf);
+        const hz = detectPitch(buf, audioCtx.sampleRate);
+        const pc = document.getElementById('pitchCanvas');
+        const pctx = pc.getContext('2d');
+        pctx.clearRect(0, 0, pc.width, pc.height);
+        if (hz > 60 && hz < 1200) {
+          const midi = Math.round(12 * Math.log2(hz / 440) + 69);
+          const noteNames = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+          document.getElementById('pitchNote').textContent = noteNames[midi % 12] + (Math.floor(midi / 12) - 1);
+          document.getElementById('pitchHz').textContent = Math.round(hz) + ' Hz';
+          pitchHistory.push(midi);
+        } else {
+          pitchHistory.push(null);
+        }
+        if (pitchHistory.length > 80) pitchHistory.shift();
+        pctx.strokeStyle = '#38bdf8'; pctx.lineWidth = 2.5; pctx.beginPath();
+        pitchHistory.forEach((m, i) => {
+          if (m === null) return;
+          const x = (i / 80) * pc.width;
+          const y = pc.height - Math.max(6, Math.min(pc.height - 6, ((m - 40) / 40) * pc.height));
+          if (i === 0 || pitchHistory[i-1] === null) pctx.moveTo(x, y); else pctx.lineTo(x, y);
+        });
+        pctx.stroke();
+      }
+    }
+
+    initUI();
+    animate();
+  </script>
+</body>
+</html>

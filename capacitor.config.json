@@ -1,0 +1,14 @@
+{
+  "appId": "com.charls.aikaraokestudiox",
+  "appName": "AI Karaoke Studio X",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#080a10",
+    "captureInput": true
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}
