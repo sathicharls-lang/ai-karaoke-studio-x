@@ -333,12 +333,12 @@
   <div class="modal-backdrop hidden" id="hfModal">
     <div class="modal">
       <div class="panel-title">
-        <span>⚙️ Hugging Face Demucs AI அமைப்பு</span>
+        <span>⚙️ Demucs AI அமைப்பு (Colab / HF)</span>
         <button class="btn btn-sm" onclick="closeModal('hfModal')">✕</button>
       </div>
-      <label style="font-size:0.82rem;color:var(--muted)">Hugging Face Space ID (எ.கா: username/my-karaoke-studio)</label>
-      <input type="text" id="hfSpaceInput" class="input" placeholder="username/my-karaoke-studio" />
-      <label style="font-size:0.82rem;color:var(--muted)">HF Access Token (Private Space-க்கு மட்டும், விருப்பத்தேர்வு)</label>
+      <label style="font-size:0.82rem;color:var(--muted)">Google Colab URL (https://xxxx.gradio.live) அல்லது HF Space ID</label>
+      <input type="text" id="hfSpaceInput" class="input" placeholder="https://xxxxxxxx.gradio.live" />
+      <label style="font-size:0.82rem;color:var(--muted)">HF Access Token (Colab-க்கு தேவையில்லை — காலியாக விடவும்)</label>
       <input type="password" id="hfTokenInput" class="input" placeholder="hf_xxxxxxxx..." />
       <button class="btn btn-primary" onclick="saveHfSettings()">💾 சேமி (Save)</button>
     </div>
@@ -643,16 +643,18 @@
       localStorage.setItem('hf_space_id', document.getElementById('hfSpaceInput').value.trim());
       localStorage.setItem('hf_token', document.getElementById('hfTokenInput').value.trim());
       closeModal('hfModal');
-      setStatus('✅ Hugging Face Space அமைப்பு சேமிக்கப்பட்டது');
+      setStatus('✅ Demucs AI லிங்க் சேமிக்கப்பட்டது');
     }
 
     async function runHuggingFaceAI() {
       const spaceId = localStorage.getItem('hf_space_id');
       if (!spaceId) { openModal('hfModal'); return; }
       if (!uploadedFile) { alert('முதலில் ஒரு பாடலைப் பதிவேற்றவும்.'); return; }
-      setStatus('🤖 Hugging Face Demucs AI-க்கு அனுப்புகிறது... (1-3 நிமிடங்கள் ஆகலாம்)');
+      setStatus('🤖 Demucs AI-க்கு அனுப்புகிறது... (சிறிது காத்திருக்கவும்)');
       try {
-        const host = `https://${spaceId.replace('/', '-').toLowerCase()}.hf.space`;
+        const host = spaceId.startsWith('http')
+          ? spaceId.replace(/\/+$/, '')
+          : `https://${spaceId.replace('/', '-').toLowerCase()}.hf.space`;
         const fd = new FormData();
         fd.append('files', uploadedFile);
         const token = localStorage.getItem('hf_token');
